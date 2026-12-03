@@ -1,0 +1,168 @@
+# Curated, version-keyed migration transforms applied by migrate.py when upgrading a client's
+# Selection TO that version. Hand-authored from upstream rename/deprecation notices — a version diff
+# shows a removal + an addition but can't PROVE a rename, so renames are declared here.
+#
+# Dropping a param the client set that was removed upstream is AUTOMATIC (no entry needed) — the field
+# is gone, so it's pruned. Only renames (which move a value) need a map. Keyed by the SAME ids the
+# Selection uses: component ids for `components`, component id -> {old.path: new.path} for `params`.
+#
+#   "<target_version>":
+#     components:            # rename a selected component (re-keys custom/overrides too)
+#       oldid: newid
+#     params:                # rename a config field within a component (dot-paths; nested ok)
+#       componentid:
+#         old.path: new.path
+#
+# Add an entry in the same PR that bumps the version.
+#
+#   "<version>":
+#     rewrites:              # a curated RESTRUCTURE no diff can describe, by name (config_upgrade.py
+#       - exporter_batching  # _REWRITES). Raw-config upgrades only; applied once per upgrade.
+#     notes:                 # behaviour a config diff cannot show (state formats, metric types,
+#       - component: receivers/filelog     # rollback hazards). Shown only to a config that uses
+#         text: "..."                     # that component type; old and new spellings both match.
+
+# v0.157.0 — upstream normalised two component TYPE names to snake_case (v0.156.0). The Go module
+# paths did not change; only the id the binary registers, which is also the key in the rendered
+# config. A client who selected the raw contrib id needs it re-keyed.
+#
+# NOT listed here, deliberately:
+#   * awscloudwatch — we curate it (catalog/receivers/awscloudwatch.yaml). Its `id` is OUR stable
+#     Selection key and is unchanged; only the config block it renders moved to `aws_cloudwatch`.
+#     Re-keying the Selection would point it at a curated entry that does not exist.
+#   * signalfx (receiver) — REMOVED upstream with no successor (exporter/signalfxexporter survives),
+#     so there is nothing to rename to. migrate.py already flags a removed-with-no-rename component
+#     as manual, which is the right outcome: the client has to choose a different ingest path.
+# legacy — component types that left the collector BEFORE the oldest version we snapshot. The
+# version diff cannot see them (absent from both sides), so without this a config using one was
+# reported as a safe upgrade. NOT version-keyed: they apply to every upgrade, whatever its `from`.
+# Raw-config upgrades only (config_upgrade.py `_absent_from_target`); a Selection cannot hold these.
+#
+#   <section>:
+#     <type>:
+#       replacement: <type>      # optional — a type that takes the same block; the rename is applied
+#       params: {old: new}       # optional — fields to move inside the renamed block
+#       values: {path: {a: b}}   # optional — values to translate at a (post-rename) path
+#       text: "..."              # what to tell the reader; the whole answer when no replacement
+#
+# Only add what is certain. A type that is merely absent (another distribution's, or a typo) is
+# already reported as unknown without an entry here.
+legacy:
+  exporters:
+    logging:
+      replacement: debug
+      params: {loglevel: verbosity}
+      values: {verbosity: {debug: detailed, info: normal, warn: basic, error: basic}}
+      text: "Same job, same settings (`verbosity`, `sampling_initial`, `sampling_thereafter`)."
+    jaeger:
+      text: "The Jaeger exporters were removed; Jaeger ingests OTLP natively, so send to it with the `otlp` exporter (port 4317) instead."
+    jaeger_thrift:
+      text: "The Jaeger exporters were removed; Jaeger ingests OTLP natively, so send to it with the `otlp` exporter (port 4317) instead."
+    loki:
+      text: "The Loki exporter was removed; Loki ingests OTLP natively, so send to it with the `otlphttp` exporter (endpoint `http(s)://<loki>/otlp`) instead. Labels that `loki.*` hints used to set are now chosen on the Loki side."
+    opencensus:
+      text: "OpenCensus support was removed; send OTLP with the `otlp` exporter instead."
+  receivers:
+    opencensus:
+      text: "OpenCensus support was removed; applications must send OTLP to the `otlp` receiver instead."
+  processors:
+    spanmetrics:
+      text: "It became a connector: define `span_metrics` under `connectors:`, list it as an exporter of the traces pipeline and as a receiver of a metrics pipeline."
+    servicegraph:
+      text: "It became a connector: define `service_graph` under `connectors:`, list it as an exporter of the traces pipeline and as a receiver of a metrics pipeline."
+    queued_retry:
+      text: "Queueing and retry moved into each exporter: use its `sending_queue` and `retry_on_failure` settings."
+  extensions:
+    memory_ballast:
+      text: "The ballast extension was removed; set the GOMEMLIMIT environment variable (and keep the `memory_limiter` processor) instead."
+
+"0.157.0":
+  components:
+    cumulativetodelta: cumulative_to_delta
+
+# v0.158.0 – v0.164.0 — upstream's snake_case normalisation of component TYPE names (contrib
+# #45339) continued. Module paths unchanged; the old type stays registered as a deprecated alias for
+# now, but it is gone from `components`, so the version diff reports a removal and a Selection on the
+# old id would be told to "pick a replacement". Each is keyed at the release it landed in; migrate.py
+# applies every entry an upgrade crosses, so a 0.157 -> 0.164 jump picks all of them up.
+#
+# Raw-config upgrades (config_upgrade.py) infer these by themselves; this map is for Selections.
+#
+# NOT listed, deliberately:
+#   * azuremonitor — curated (catalog/exporters/azuremonitor.yaml); same reasoning as awscloudwatch
+#     above. Its Selection id is unchanged; only the block it renders moved to `azure_monitor`.
+#   * dynamic_sampling -> adaptive_tail_sampling (v0.160.0, NO alias) and icmpcheckreceiver ->
+#     icmp_check (v0.160.0): both first shipped AFTER 0.157.0, the oldest version in the window, so
+#     no supported selection can hold the old id.
+#   * wavefront (receiver, v0.162.0), mezmo (exporter, v0.161.0), kafkatopics_observer (extension,
+#     v0.159.0): REMOVED with no successor. migrate.py flags these as manual, which is right.
+"0.158.0":
+  components:
+    deltatocumulative: delta_to_cumulative
+    deltatorate: delta_to_rate
+"0.159.0":
+  components:
+    sqlquery: sql_query
+  notes:
+    - component: receivers/filelog
+      text: "`top_n: 0` now matches every file; it used to behave like 1. Set it explicitly if you relied on the old behaviour."
+"0.160.0":
+  components:
+    windowsperfcounters: windows_perf_counters
+"0.162.0":
+  components:
+    awss3: aws_s3
+    grafanacloud: grafana_cloud
+  notes:
+    - component: receivers/kafka
+      text: "Default retries went from 3 to 20, so a broker outage now holds data (and memory) longer before giving up."
+"0.163.0":
+  components:
+    sqlserver: sql_server
+  notes:
+    - component: receivers/postgresql
+      text: "Scrapes now time out after 60s by default. Long-running queries on a slow database start failing where they used to hang."
+"0.164.0":
+  components:
+    googleclientauth: google_client_auth
+  notes:
+    - component: receivers/filelog
+      text: "Checkpoints are now always written as protobuf. Rolling back to an older collector after upgrading can lose file positions (re-read or skipped logs): upgrade a canary first and treat this as one-way."
+    - component: receivers/mongodb
+      text: "`operation.latency.time` is now a sum instead of a gauge. Dashboards and alerts on it need updating."
+    - component: exporters/prometheusremotewrite
+      text: "Leading and consecutive underscores in label names are now preserved, which changes series identity: expect new series and broken continuity on affected labels."
+    - component: receivers/kubeletstats
+      text: "The deprecated aws.volume.id, fs.type, gce.pd.name, glusterfs.endpoints.name, glusterfs.path and partition resource attributes are gone. Queries that group by them return nothing."
+
+# v0.171.0 / v0.177.0 — the `batch` processor is retired (https://opentelemetry.io/blog/2026/collector-batching-migration/).
+# Deprecated now; from 0.171.0 most exporters batch by default (sending_queue.batch), so a pipeline that
+# keeps the processor batches twice; 0.177.0 removes it from every distribution. Keyed at the release
+# that CHANGES behaviour, and again at the removal, so an upgrade that jumps straight past 0.177.0 still
+# gets the rewrite (it runs once). Ahead of our window on purpose: the bump that adopts 0.171.0 needs
+# nothing else from a human. Our own engine already renders exporter batching (catalog/batching.py).
+"0.165.0":
+  notes:
+    - component: exporters/elasticsearch
+      text: "`mapping::mode` is removed, so the upgrade drops it and documents are mapped as `otel` unless a request asks otherwise. To keep ecs, raw or bodymap, set `mapping::allowed_modes` to that one mode (or send the X-Elastic-Mapping-Mode client metadata)."
+    - component: extensions/asapclient
+      text: "The ASAP client auth extension is no longer in the contrib distribution (left out over a dependency issue, open-telemetry/opentelemetry-collector-contrib#51868). A config that uses it will not start; it needs a custom build or another authenticator."
+# v0.166.0 — two more of upstream's snake_case type renames (see the 0.158.0 – 0.164.0 note above).
+# Both old spellings are still registered as deprecated aliases (0.166.0's harvested defaults hold
+# all four names), so a config on the old one loads; they are gone from `components`.
+"0.166.0":
+  components:
+    azuredataexplorer: azure_data_explorer
+    basicauth: basic_auth
+"0.171.0":
+  rewrites:
+    - exporter_batching
+  notes:
+    - component: processors/batch
+      text: "Exporters batch by default from this release, so a pipeline that still has the deprecated `batch` processor batches twice (the collector logs a warning). The upgrade moves its settings into each exporter's sending_queue.batch and re-expresses the queue in items so it holds what it held before."
+"0.177.0":
+  rewrites:
+    - exporter_batching
+  notes:
+    - component: processors/batch
+      text: "The `batch` processor no longer exists. A pipeline whose exporter has no sending_queue (prometheusremotewrite, awsemf, file, debug) cannot batch at the exporter — use the `queue_batch` processor there."

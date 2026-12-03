@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "otelcol-upgrade"
+dynamic = ["version"]
+description = "What upgrading an OpenTelemetry Collector does to your config: findings, the migrated config, and an optional check in the real binary. Offline."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+dependencies = ["PyYAML>=5.4"]
+keywords = ["opentelemetry", "otel", "collector", "upgrade", "migration"]
+classifiers = [
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Monitoring",
+]
+
+[project.urls]
+Homepage = "https://github.com/OllyStack/otelcol-upgrade"
+
+[project.scripts]
+otelcol-upgrade = "otelcol_upgrade.cli:main"
+
+[tool.setuptools]
+packages = ["otelcol_upgrade"]
+
+[tool.setuptools.dynamic]
+version = { attr = "otelcol_upgrade.__version__" }
+
+[tool.setuptools.package-data]
+otelcol_upgrade = ["_engine/*.py", "_engine/*.yaml", "_engine/*.json", "_engine/versions/*/*.yaml"]

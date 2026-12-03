@@ -1,0 +1,10 @@
+otelcol-upgrade
+Copyright 2026 OllyStack
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The per-version component data is generated from OpenTelemetry Collector releases
+(https://github.com/open-telemetry), which are Apache-2.0.
+
+Apache-2.0 section 6 grants no rights to the OllyStack name or logo. You may say a
+tool is "built with otelcol-upgrade"; you may not name a product or service OllyStack.
